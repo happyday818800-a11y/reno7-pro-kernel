@@ -16,13 +16,15 @@ jobs:
 
       - name: Clone 4.19 Kernel Source & Toolchains
         run: |
-          git clone --depth=1 https://github.com kernel
+          GH="https://github.com"
+          AOSP="https://googlesource.com"
+          git clone --depth=1 "$GH/shidalao/android_kernel_OPPO_PEQM00.git" kernel
           mkdir -p toolchains/clang toolchains/gcc
-          git clone --depth=1 https://googlesource.com \
+          git clone --depth=1 "$AOSP/clang/host/linux-x86" \
             -b android11-release clang-tmp
           cp -r clang-tmp/clang-r383902 toolchains/clang/
           rm -rf clang-tmp
-          git clone --depth=1 https://googlesource.com \
+          git clone --depth=1 "$AOSP/gcc/linux-x86/aarch64/aarch64-linux-android-4.9" \
             -b android11-release toolchains/gcc/aarch64
 
       - name: Check Available Defconfigs
@@ -58,4 +60,3 @@ jobs:
         with:
           name: compiled-kernel-4.19
           path: kernel/out/arch/arm64/boot/Image*
-          

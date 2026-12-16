@@ -1,0 +1,61 @@
+name: Build OPPO mt6893 4.19 Kernel
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git gnupg gperf \
+            liblz4-tool libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils \
+            lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3
+
+      - name: Clone 4.19 Kernel Source & Toolchains
+        run: |
+          git clone --depth=1 https://github.com kernel
+          mkdir -p toolchains/clang toolchains/gcc
+          git clone --depth=1 https://googlesource.com \
+            -b android11-release clang-tmp
+          cp -r clang-tmp/clang-r383902 toolchains/clang/
+          rm -rf clang-tmp
+          git clone --depth=1 https://googlesource.com \
+            -b android11-release toolchains/gcc/aarch64
+
+      - name: Check Available Defconfigs
+        run: |
+          cd kernel
+          ls arch/arm64/configs/ | grep -E "mt6893|oplus|oppo|peqm|pfdm"
+
+      - name: Compile Kernel
+        run: |
+          cd kernel
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export PATH="$GITHUB_WORKSPACE/toolchains/clang/clang-r383902/bin:$GITHUB_WORKSPACE/toolchains/gcc/aarch64/bin:$PATH"
+          
+          DEFCONFIG=$(ls arch/arm64/configs/ | grep -E "oplus6893|mt6893" | head -n 1)
+          echo "Using defconfig: $DEFCONFIG"
+          make O=out ARCH=arm64 $DEFCONFIG
+
+          make -j$(nproc) O=out \
+            ARCH=arm64 \
+            CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-android- \
+            LD=ld.lld \
+            AR=llvm-ar \
+            NM=llvm-nm \
+            OBJCOPY=llvm-objcopy \
+            OBJDUMP=llvm-objdump \
+            STRIP=llvm-strip
+
+      - name: Upload Compiled Kernel Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiled-kernel-4.19
+          path: kernel/out/arch/arm64/boot/Image*
+          
